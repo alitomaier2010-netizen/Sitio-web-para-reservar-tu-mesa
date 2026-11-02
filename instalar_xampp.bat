@@ -17,7 +17,9 @@ if not exist "%SRC_FRONT%\api\config.local.php" (
 
 echo [1/3] Copiando sitio a %DEST% ...
 if not exist "%DEST%" mkdir "%DEST%"
-xcopy "%SRC_FRONT%" "%DEST%\" /E /I /Y
+xcopy "%SRC_FRONT%" "%DEST%\Frontend\" /E /I /Y
+copy /Y "%~dp0portada.html" "%DEST%\" >nul
+copy /Y "%~dp0.htaccess" "%DEST%\" >nul
 
 echo [2/3] Importando base de datos ...
 if not exist "%MYSQL%" (

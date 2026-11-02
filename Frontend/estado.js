@@ -3,6 +3,8 @@
 (function () {
   "use strict";
 
+  // Carpeta de este script (Frontend/): la portada vive fuera de ella.
+  const BASE = document.currentScript.src.replace(/[^/]*$/, "");
   const INTERVALO_MS = 30000;
 
   const badge = document.createElement("div");
@@ -14,7 +16,7 @@
   badge.title = "Chequeando conexión con MySQL";
 
   badge.innerHTML = `
-    <img class="db-badge__logo" src="xampp-logo.svg" alt="" aria-hidden="true" />
+    <img class="db-badge__logo" src="${BASE}xampp-logo.svg" alt="" aria-hidden="true" />
     <span class="db-badge__mark" aria-hidden="true"></span>
   `;
 
@@ -45,7 +47,7 @@
 
   async function chequear() {
     try {
-      const r = await fetch("api/estado.php", {
+      const r = await fetch(BASE + "api/estado.php", {
         cache: "no-store",
         headers: { Accept: "application/json" },
       });

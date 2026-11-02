@@ -1,6 +1,9 @@
 // Portada: acceso opcional (login / registro / continuar sin cuenta).
 // Si ya hay sesión, entra directo al menú y saluda con el nombre de la cuenta.
 
+// Carpeta de este script (Frontend/): la portada vive fuera de ella.
+const BASE = document.currentScript.src.replace(/[^/]*$/, "");
+
 const $ = (id) => document.getElementById(id);
 
 const accesoEl = $("acceso");
@@ -161,7 +164,7 @@ formLogin.addEventListener("submit", async (ev) => {
   const boton = $("btnLogin");
   bloquear(boton, "Entrando...");
   try {
-    const d = await apiJson("api/auth/login.php", {
+    const d = await apiJson(BASE + "api/auth/login.php", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ email, password }),
@@ -202,7 +205,7 @@ formRegistro.addEventListener("submit", async (ev) => {
   const boton = $("btnRegistro");
   bloquear(boton, "Creando cuenta...");
   try {
-    const d = await apiJson("api/auth/registro.php", {
+    const d = await apiJson(BASE + "api/auth/registro.php", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ nombre_completo: nombre, email, password }),
@@ -232,7 +235,7 @@ btnSesionEl.addEventListener("click", async () => {
 
   btnSesionEl.disabled = true;
   try {
-    await apiJson("api/auth/logout.php", {
+    await apiJson(BASE + "api/auth/logout.php", {
       method: "POST",
       headers: { Accept: "application/json" },
     });
@@ -250,7 +253,7 @@ btnSesionEl.addEventListener("click", async () => {
 
 (async function init() {
   try {
-    const d = await apiJson("api/auth/sesion.php");
+    const d = await apiJson(BASE + "api/auth/sesion.php");
     if (d.autenticado && d.usuario) {
       entrarAlSitio(d.usuario);
       return;

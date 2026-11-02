@@ -11,8 +11,10 @@ en MySQL + mensaje para Instagram.
 ## Estructura
 
 ```
-Frontend/               sitio + backend (document root)
-  portada.html           portada: acceso opcional + los 3 botones
+portada.html             portada (suelta en la raíz): acceso opcional + los 3 botones
+.htaccess                portada como página de inicio + headers de seguridad
+
+Frontend/               resto del sitio + backend
   portada.js             login / registro / continuar sin cuenta + saludo
   estado.js              badge XAMPP (MySQL conectado / desconectado)
   carta.html              carta de barra (formato de 2 columnas)
@@ -49,7 +51,7 @@ Frontend/               sitio + backend (document root)
 base de datos/
   non_stop.sql            esquema v4 + datos (CREATE DATABASE non_stop)
 
-instalar_xampp.bat        copia Frontend a C:\xampp\htdocs\non_stop e importa el SQL
+instalar_xampp.bat        copia el sitio a C:\xampp\htdocs\non_stop e importa el SQL
 ```
 
 ## Cómo correrlo (XAMPP)
@@ -58,11 +60,11 @@ instalar_xampp.bat        copia Frontend a C:\xampp\htdocs\non_stop e importa el
 2. Creá `Frontend/api/config.local.php` copiando `config.example.php` y completá
    la contraseña de MySQL y una clave admin larga.
 3. Doble click en `instalar_xampp.bat` (o manual):
-   - Copiar `Frontend/*` a `C:\xampp\htdocs\non_stop\`
+   - Copiar `Frontend/` a `C:\xampp\htdocs\non_stop\Frontend\` y `portada.html` + `.htaccess` a `C:\xampp\htdocs\non_stop\`
    - En phpMyAdmin (`http://localhost/phpmyadmin`) importar `base de datos/non_stop.sql`
-4. Abrí `http://localhost/non_stop/` (la portada). El mapa está en `.../index.html`,
-   la carta en `.../carta.html`, el consumo en `.../consumo.html` y el admin en
-   `.../admin.html`.
+4. Abrí `http://localhost/non_stop/` (la portada). El mapa está en `.../Frontend/index.html`,
+   la carta en `.../Frontend/carta.html`, el consumo en `.../Frontend/consumo.html` y el admin en
+   `.../Frontend/admin.html`.
 
 Ojo: `non_stop.sql` usa `CREATE TABLE` sin `IF NOT EXISTS`. Importarlo sobre una base
 ya cargada tira `ERROR 1050 Table already exists` pero **no borra nada**; si querés
@@ -71,7 +73,7 @@ empezar de cero, primero `DROP DATABASE non_stop;` en phpMyAdmin.
 Alternativa sin Apache (igual necesita MySQL encendido):
 
 ```bash
-cd "Sitio web de Non Stop/Frontend"
+cd "Sitio web de Non Stop"
 "C:\xampp\php\php.exe" -S 127.0.0.1:8081
 ```
 

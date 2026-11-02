@@ -1,8 +1,8 @@
 # Non Stop - configuración de Apache para el sitio publicado.
-# Este archivo se copia junto con el resto del Frontend a htdocs/non_stop.
+# Este archivo se copia junto con el resto del Frontend a htdocs/non_stop/Frontend.
 
-# Entrada del sitio: la portada.
-DirectoryIndex portada.html index.html
+# Entrada de esta carpeta: el mapa (la portada vive en la raíz).
+DirectoryIndex index.html
 
 # Sin listado de carpetas (antes se podía navegar /api/ y ver todos los archivos).
 Options -Indexes

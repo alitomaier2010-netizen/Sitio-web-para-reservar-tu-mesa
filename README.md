@@ -12,7 +12,9 @@ en MySQL + mensaje para Instagram.
 
 ```
 portada.html             portada (suelta en la raíz): acceso opcional + los 3 botones
+index.html               respaldo: redirige a portada.html si el .htaccess no se aplica
 .htaccess                portada como página de inicio + headers de seguridad
+configurar_servidor.php  asistente para crear config.local.php e importar MySQL (CLI)
 
 Frontend/               resto del sitio + backend
   portada.js             login / registro / continuar sin cuenta + saludo
@@ -79,6 +81,26 @@ cd "Sitio web de Non Stop"
 
 Abrir `http://127.0.0.1:8081/`. Si servís con `python -m http.server`, el PHP no
 corre: el badge XAMPP queda en rojo y las reservas no se guardan (solo Instagram).
+
+## Publicar en el servidor del colegio (Linux + git)
+
+El servidor tiene un clone del repositorio en la carpeta que se abre como
+`http://server-prog/Maier`.
+
+1. En el servidor: `git pull` para traer los archivos actualizados.
+2. Una sola vez: `php configurar_servidor.php`. Pide host, usuario y contraseña
+   de MySQL; crea `Frontend/api/config.local.php` (ignorado por git) y, si la
+   base está vacía, importa `base de datos/non_stop.sql`.
+3. Verificar: `http://server-prog/Maier/Frontend/api/estado.php` tiene que
+   devolver `{"ok":true,"db":true,...}`.
+4. Si `/Maier` muestra el listado de archivos, el `index.html` de la raíz
+   redirige a `portada.html`. Para que Apache aplique los `.htaccess` (headers,
+   bloqueo de `.git`/`.sql`, `Options -Indexes`) el admin tiene que habilitar
+   `AllowOverride`.
+
+`config.local.php` está en `.gitignore`: no se sube a GitHub y un `git pull` no
+lo pisa. Si se cambia la contraseña de MySQL, se edita ese archivo en el
+servidor o se borra y se vuelve a correr el asistente.
 
 ## Cuentas de usuario (opcionales)
 

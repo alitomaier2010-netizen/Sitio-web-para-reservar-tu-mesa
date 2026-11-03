@@ -33,7 +33,11 @@ function db(): PDO {
       PDO::ATTR_EMULATE_PREPARES => false,
     ]);
   } catch (PDOException $e) {
-    json_error('No se pudo conectar a MySQL. ¿Importaste non_stop.sql y encendiste MySQL en XAMPP?', 500);
+    error_log('MySQL: ' . $e->getMessage());
+    if (!defined('CONFIG_LOCAL_PRESENTE') || !CONFIG_LOCAL_PRESENTE) {
+      json_error('Falta crear Frontend/api/config.local.php con los datos de MySQL. Copiá config.example.php y completá DB_USER y DB_PASS (en el servidor podés ejecutar: php configurar_servidor.php).', 500);
+    }
+    json_error('No se pudo conectar a MySQL. Revisá host, usuario y contraseña en config.local.php, y que la base non_stop esté importada.', 500);
   }
   return $pdo;
 }

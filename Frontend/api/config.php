@@ -9,9 +9,13 @@
 // completá DB_PASS y ADMIN_KEY.
 
 $configLocal = __DIR__ . '/config.local.php';
-if (is_file($configLocal)) {
+$configLocalExiste = is_file($configLocal);
+if ($configLocalExiste) {
     require_once $configLocal;
 }
+
+// Sirve para que db.php pueda avisar claramente si falta configurar MySQL.
+if (!defined('CONFIG_LOCAL_PRESENTE')) define('CONFIG_LOCAL_PRESENTE', $configLocalExiste);
 
 if (!defined('DB_HOST')) define('DB_HOST', '127.0.0.1');
 if (!defined('DB_NAME')) define('DB_NAME', 'non_stop');

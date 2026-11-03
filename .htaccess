@@ -13,3 +13,23 @@ ServerSignature Off
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
   Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'"
 </IfModule>
+
+# El repositorio NO tiene que ser navegable desde la web. Si AllowOverride
+# está deshabilitado en el servidor, estas reglas no se aplican: en ese caso
+# hay que sacar .git del document root o pedirle al admin que lo bloquee.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)\.git(/|$) - [F,L,NC]
+</IfModule>
+
+# Archivos que nunca se sirven al navegador: configuración, claves, backups,
+# la base SQL y archivos internos del repo.
+<FilesMatch "(?i)^(config\.local\.php|config\.example\.php|configurar_servidor\.php|\.git.*|\.env.*|.*\.sql|.*\.log|.*\.ini|.*\.bak|.*\.old|.*\.zip|.*\.psd)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

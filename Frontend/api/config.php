@@ -20,7 +20,7 @@ if (!defined('CONFIG_LOCAL_PRESENTE')) define('CONFIG_LOCAL_PRESENTE', $configLo
 if (!defined('DB_HOST')) define('DB_HOST', '127.0.0.1');
 if (!defined('DB_NAME')) define('DB_NAME', 'non_stop');
 if (!defined('DB_USER')) define('DB_USER', 'root');
-if (!defined('DB_PASS')) define('DB_PASS', '');
+if (!defined('DB_PASS')) define('DB_PASS', 'Alitopro2010');
 if (!defined('DB_CHARSET')) define('DB_CHARSET', 'utf8mb4');
 
 // Si no hay clave local, el panel admin queda deshabilitado (clave imposible).

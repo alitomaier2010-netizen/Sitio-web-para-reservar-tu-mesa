@@ -3,6 +3,12 @@ const infoMesaEl = document.getElementById("info-mesa");
 const infoMesaContentEl = document.getElementById("infoMesaContent");
 const btnEdit = document.getElementById("btnEdit");
 const mapaEl = document.getElementById("mapa");
+const editBarEl = document.getElementById("editBar");
+const editEstadoEl = document.getElementById("editEstado");
+const btnDeshacer = document.getElementById("btnDeshacer");
+const btnGuardarPos = document.getElementById("btnGuardarPos");
+const flotanteEl = document.getElementById("mesaFlotante");
+const flotanteBodyEl = document.getElementById("mesaFlotanteBody");
 
 const formatoARS = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -28,6 +34,23 @@ let FECHAS = { hoy: null, viernes: null, sabado: null };
 let API_OK = false;
 let editMode = false;
 let USUARIO = null;
+
+// Modo edición: posiciones tal como están guardadas en MySQL y mesas movidas
+// que todavía no se guardaron.
+const posGuardada = {};
+const cambiosPos = new Set();
+let arrastre = null;
+let flotanteCerrado = false;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function redondear(n) {
+  return Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
+}
 
 function fechaLinda(iso) {
   if (!iso) return "";
@@ -64,11 +87,45 @@ async function cargarFechas() {
   return false;
 }
 
+// Copia a las mesas locales lo que vino de MySQL. Las posiciones solo se
+// pisan si esa mesa no tiene cambios sin guardar en el modo edición.
+function aplicarMesasApi(lista, conDia) {
+  for (const m of lista) {
+    let local = MESAS_BY_ID[m.id];
+    if (!local) {
+      // Mesa que existe en la base pero no en data.js: la sumamos igual.
+      local = { id: String(m.id), estado: "disponible" };
+      MESAS.push(local);
+      MESAS_BY_ID[local.id] = local;
+    }
+    local.sector = m.sector;
+    local.capacidad = m.capacidad;
+    local.categoriaPrecio = m.categoriaPrecio;
+    local.vendible = m.vendible;
+    if (m.publica) local.publica = m.publica;
+    if (m.precios !== undefined) local.precios = m.precios;
+    if (!cambiosPos.has(local.id)) {
+      local.x = m.x;
+      local.y = m.y;
+    }
+    posGuardada[local.id] = [m.x, m.y];
+    local.estado = m.estado;
+    if (conDia) {
+      local.disponibleFecha = m.disponible;
+      local.precioApi = m.precioInfo;
+    }
+  }
+}
+
 async function cargarMesas(dia) {
   if (!dia) {
     try {
-      await apiGet("api/fechas.php");
-      API_OK = true;
+      const d = await apiGet("api/mesas.php");
+      if (d.ok) {
+        API_OK = true;
+        FECHAS = d.fechas || FECHAS;
+        aplicarMesasApi(d.mesas, false);
+      }
     } catch (e) {
       API_OK = false;
     }
@@ -91,28 +148,24 @@ async function cargarMesas(dia) {
     if (d.ok) {
       API_OK = true;
       FECHAS = d.fechas || FECHAS;
-      for (const m of d.mesas) {
-        const local = MESAS_BY_ID[m.id];
-        if (local) {
-          local.estado = m.estado;
-          local.disponibleFecha = m.disponible;
-          local.precioApi = m.precioInfo;
-        }
-      }
+      aplicarMesasApi(d.mesas, true);
     }
   } catch (e) {
     API_OK = false;
   }
   renderHotspots();
-  if (mesaActual) {
-    const el = hotspotsEl.querySelector(`[data-id="${mesaActual.id}"]`);
-    if (el) el.classList.add("is-selected");
-  }
 }
 
 function precioEfectivo(m, dia) {
-  if (m.precioApi && diaSeleccionado) return m.precioApi;
-  if (typeof getPrecio === "function" && dia) return getPrecio(m, dia);
+  if (m.precioApi && diaSeleccionado && dia === diaSeleccionado) return m.precioApi;
+  return precioDelDia(m, dia);
+}
+
+// Precio de un día cualquiera: primero lo que vino de MySQL, si no data.js.
+function precioDelDia(m, dia) {
+  if (!dia || !m.vendible) return null;
+  if (m.precios && m.precios[dia] !== undefined) return m.precios[dia];
+  if (typeof getPrecio === "function") return getPrecio(m, dia);
   return null;
 }
 
@@ -131,6 +184,8 @@ function renderHotspots() {
     btn.className = `hotspot hotspot--${SECTOR_TAMANO[m.sector] || "md"}`;
     if (m.estado === "reservada" || bloqueada) btn.classList.add("is-reservada");
     if (editMode) btn.classList.add("is-editable");
+    if (cambiosPos.has(m.id)) btn.classList.add("is-movida");
+    if (mesaActual && mesaActual.id === m.id) btn.classList.add("is-selected");
     btn.style.left = `${m.x}%`;
     btn.style.top = `${m.y}%`;
     btn.textContent = m.id;
@@ -140,28 +195,122 @@ function renderHotspots() {
 
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      seleccionarMesa(m.id, btn);
+      // En modo edición la mesa se elige al apretarla (pointerdown).
+      if (editMode) return;
+      seleccionarMesa(m.id);
     });
+    btn.addEventListener("pointerdown", (ev) => empezarArrastre(ev, m, btn));
 
     hotspotsEl.appendChild(btn);
   });
+  actualizarFlotante();
 }
 
-function seleccionarMesa(id, btn) {
-  document
-    .querySelectorAll(".hotspot.is-selected")
-    .forEach((el) => el.classList.remove("is-selected"));
-  btn.classList.add("is-selected");
+function seleccionarMesa(id) {
   mesaActual = MESAS_BY_ID[id];
+  flotanteCerrado = false;
+  hotspotsEl.querySelectorAll(".hotspot").forEach((el) => {
+    el.classList.toggle("is-selected", el.dataset.id === id);
+  });
   mostrarInfo(mesaActual);
-  infoMesaEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  actualizarFlotante();
 }
 
 async function elegirDia(dia) {
   diaSeleccionado = dia;
   await cargarMesas(dia);
   if (mesaActual) mostrarInfo(mesaActual);
+  actualizarFlotante();
 }
+
+// ---------------------------------------------------------------------------
+// Cuadro flotante (arriba a la derecha) con la info rápida de la mesa elegida
+// ---------------------------------------------------------------------------
+
+function textoPrecio(info, campo) {
+  if (!info) return "—";
+  if (campo === "consumo") {
+    if (info.full) return "Incluido";
+    return info.consumo == null ? "—" : formatoARS.format(info.consumo);
+  }
+  return formatoARS.format(info.precio);
+}
+
+function actualizarFlotante() {
+  if (!flotanteEl) return;
+  const m = mesaActual;
+  if (!m || flotanteCerrado) {
+    flotanteEl.hidden = true;
+    return;
+  }
+
+  const dias = [
+    ["viernes", "Vie"],
+    ["sabado", "Sáb"],
+  ];
+  const reservada = m.vendible && !disponibleEfectivo(m);
+  const estado = !m.vendible
+    ? '<span class="mf__estado mf__estado--no">No se reserva</span>'
+    : reservada
+      ? '<span class="mf__estado mf__estado--reservada">Reservada</span>'
+      : '<span class="mf__estado mf__estado--disponible">Disponible</span>';
+
+  let precios = "";
+  if (m.vendible) {
+    const cabecera = dias
+      .map(([dia, corto]) => {
+        const f = FECHAS[dia] ? ` ${fechaLinda(FECHAS[dia])}` : "";
+        const cls = dia === diaSeleccionado ? ' class="is-dia"' : "";
+        return `<th scope="col"${cls}>${corto}${f}</th>`;
+      })
+      .join("");
+    const fila = (titulo, campo) =>
+      `<tr><th scope="row">${titulo}</th>${dias
+        .map(([dia]) => {
+          const cls = dia === diaSeleccionado ? ' class="is-dia"' : "";
+          return `<td${cls}>${textoPrecio(precioDelDia(m, dia), campo)}</td>`;
+        })
+        .join("")}</tr>`;
+    precios = `
+      <table class="mf__precios">
+        <thead><tr><td></td>${cabecera}</tr></thead>
+        <tbody>${fila("Valor", "precio")}${fila("Consumo", "consumo")}</tbody>
+      </table>`;
+  } else {
+    precios = '<p class="mf__nota">Este sector no se reserva online.</p>';
+  }
+
+  const extra = editMode
+    ? `<p class="mf__pos">Posición: x ${m.x.toFixed(2)} · y ${m.y.toFixed(2)}${
+        cambiosPos.has(m.id) ? ' <span class="mf__sin-guardar">sin guardar</span>' : ""
+      }</p>`
+    : m.vendible
+      ? '<button type="button" class="mf__ir" id="mfIrReserva">Reservar esta mesa ↓</button>'
+      : "";
+
+  flotanteBodyEl.innerHTML = `
+    <p class="mf__sector">${esc(m.sector)}</p>
+    <p class="mf__titulo">Mesa ${esc(m.id)} ${estado}</p>
+    <div class="mf__personas">
+      <span>Personas</span>
+      <strong>${Number(m.capacidad) || "—"}</strong>
+    </div>
+    ${precios}
+    ${extra}
+  `;
+  flotanteEl.hidden = false;
+
+  document.getElementById("mfIrReserva")?.addEventListener("click", () => {
+    infoMesaEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+// Cerrar solo esconde el cuadro: la mesa sigue elegida abajo para reservar.
+// Vuelve a aparecer al elegir otra mesa.
+document.getElementById("mesaFlotanteCerrar")?.addEventListener("click", () => {
+  flotanteCerrado = true;
+  flotanteEl.hidden = true;
+});
 
 function mensajeReservaLocal(m, precioInfo) {
   const diaLabel = diaSeleccionado === "viernes" ? "viernes" : "sábado";
@@ -373,85 +522,203 @@ function mostrarInfo(m) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Modo edición (solo cuentas admin): arrastrar mesas y guardarlas en MySQL
+// ---------------------------------------------------------------------------
+
 function setEditMode(on) {
   editMode = on;
   document.body.classList.toggle("edit-mode", on);
   if (btnEdit) btnEdit.textContent = on ? "✔ Terminar edición" : "⚙ Editar mapa";
+  if (editBarEl) editBarEl.hidden = !on;
   renderHotspots();
+  actualizarEditBar();
 }
 
-function exportPosiciones() {
-  const obj = {};
-  for (const m of MESAS) obj[m.id] = [Number(m.x.toFixed(2)), Number(m.y.toFixed(2))];
-  return JSON.stringify(obj);
+function marcarMovida(m) {
+  const g = posGuardada[m.id];
+  if (g && g[0] === m.x && g[1] === m.y) cambiosPos.delete(m.id);
+  else cambiosPos.add(m.id);
+  const btn = hotspotsEl.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
+  if (btn) btn.classList.toggle("is-movida", cambiosPos.has(m.id));
+  actualizarEditBar();
 }
+
+function moverMesa(m, x, y) {
+  m.x = redondear(x);
+  m.y = redondear(y);
+  const btn = hotspotsEl.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
+  if (btn) {
+    btn.style.left = `${m.x}%`;
+    btn.style.top = `${m.y}%`;
+  }
+  marcarMovida(m);
+  actualizarFlotante();
+}
+
+function posicionEnMapa(ev) {
+  const rect = mapaEl.getBoundingClientRect();
+  return {
+    x: ((ev.clientX - rect.left) / rect.width) * 100,
+    y: ((ev.clientY - rect.top) / rect.height) * 100,
+  };
+}
+
+function empezarArrastre(ev, m, btn) {
+  if (!editMode || ev.button > 0) return;
+  ev.preventDefault();
+  seleccionarMesa(m.id);
+  arrastre = {
+    mesa: m,
+    btn,
+    pointerId: ev.pointerId,
+    inicioX: ev.clientX,
+    inicioY: ev.clientY,
+    movio: false,
+  };
+  btn.setPointerCapture(ev.pointerId);
+  btn.addEventListener("pointermove", moverArrastre);
+  btn.addEventListener("pointerup", terminarArrastre);
+  btn.addEventListener("pointercancel", terminarArrastre);
+}
+
+function moverArrastre(ev) {
+  if (!arrastre || ev.pointerId !== arrastre.pointerId) return;
+  // Unos píxeles de tolerancia para que un toque no mueva la mesa sin querer.
+  if (!arrastre.movio) {
+    const dist = Math.hypot(ev.clientX - arrastre.inicioX, ev.clientY - arrastre.inicioY);
+    if (dist < 4) return;
+    arrastre.movio = true;
+    arrastre.btn.classList.add("is-dragging");
+  }
+  const p = posicionEnMapa(ev);
+  moverMesa(arrastre.mesa, p.x, p.y);
+}
+
+function terminarArrastre(ev) {
+  if (!arrastre || ev.pointerId !== arrastre.pointerId) return;
+  const { btn } = arrastre;
+  btn.classList.remove("is-dragging");
+  btn.removeEventListener("pointermove", moverArrastre);
+  btn.removeEventListener("pointerup", terminarArrastre);
+  btn.removeEventListener("pointercancel", terminarArrastre);
+  if (btn.hasPointerCapture(ev.pointerId)) btn.releasePointerCapture(ev.pointerId);
+  arrastre = null;
+}
+
+function actualizarEditBar() {
+  if (!editEstadoEl) return;
+  const n = cambiosPos.size;
+  editEstadoEl.textContent =
+    n === 0 ? "Sin cambios" : n === 1 ? "1 mesa movida sin guardar" : `${n} mesas movidas sin guardar`;
+  editEstadoEl.classList.toggle("is-pendiente", n > 0);
+  if (btnDeshacer) btnDeshacer.disabled = n === 0;
+  if (btnGuardarPos) btnGuardarPos.disabled = n === 0;
+}
+
+function deshacerCambios() {
+  for (const id of cambiosPos) {
+    const m = MESAS_BY_ID[id];
+    const g = posGuardada[id];
+    if (m && g) {
+      m.x = g[0];
+      m.y = g[1];
+    }
+  }
+  cambiosPos.clear();
+  renderHotspots();
+  actualizarEditBar();
+}
+
+async function guardarPosiciones() {
+  if (cambiosPos.size === 0) return;
+  const posiciones = {};
+  for (const id of cambiosPos) {
+    const m = MESAS_BY_ID[id];
+    if (m) posiciones[id] = [m.x, m.y];
+  }
+
+  btnGuardarPos.disabled = true;
+  btnGuardarPos.textContent = "Guardando...";
+  try {
+    const r = await fetch("api/admin.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "posiciones", posiciones }),
+    });
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (r.status === 403) {
+      throw new Error("tu sesión de admin se cerró. Volvé a entrar desde la portada.");
+    }
+    if (!r.ok || !d.ok) throw new Error(d.error || `HTTP ${r.status}`);
+
+    for (const [id, xy] of Object.entries(posiciones)) posGuardada[id] = xy;
+    cambiosPos.clear();
+    renderHotspots();
+    actualizarEditBar();
+    editEstadoEl.textContent = "¡Posiciones guardadas!";
+  } catch (e) {
+    actualizarEditBar();
+    editEstadoEl.textContent = `No se pudo guardar: ${e.message}`;
+    editEstadoEl.classList.add("is-pendiente");
+  } finally {
+    btnGuardarPos.textContent = "Guardar posiciones";
+  }
+}
+
+btnGuardarPos?.addEventListener("click", guardarPosiciones);
+btnDeshacer?.addEventListener("click", deshacerCambios);
 
 if (btnEdit) {
   btnEdit.addEventListener("click", () => {
     if (!editMode) {
       setEditMode(true);
-      if (!document.getElementById("editBar")) {
-        const bar = document.createElement("div");
-        bar.id = "editBar";
-        bar.className = "edit-bar";
-        bar.innerHTML = `
-          <span>Elegí una mesa y clickeá el mapa para moverla.</span>
-          <button type="button" id="btnExportPos" class="tool-btn">Copiar JSON</button>
-          <button type="button" id="btnSavePos" class="tool-btn">Guardar en DB</button>
-        `;
-        mapaEl.after(bar);
-        document.getElementById("btnExportPos").addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(`const POSICIONES = ${exportPosiciones()};`);
-            alert("JSON copiado. Pegalo en Frontend/data.js como POSICIONES.");
-          } catch (e) {
-            prompt("Copiá este JSON en data.js:", exportPosiciones());
-          }
-        });
-        document.getElementById("btnSavePos").addEventListener("click", async () => {
-          const key = prompt("Clave admin para guardar posiciones en MySQL:");
-          if (!key) return;
-          try {
-            const pos = {};
-            for (const m of MESAS) pos[m.id] = [m.x, m.y];
-            const r = await fetch("api/admin.php", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "X-Admin-Key": key,
-              },
-              body: JSON.stringify({ action: "posiciones", posiciones: pos }),
-            });
-            const d = await r.json();
-            if (!d.ok) throw new Error(d.error || "Error");
-            alert(`Guardadas ${d.actualizadas} posiciones en MySQL.`);
-          } catch (e) {
-            alert(`No se pudo guardar: ${e.message}`);
-          }
-        });
-      }
-    } else {
-      setEditMode(false);
-      document.getElementById("editBar")?.remove();
-      cargarMesas(diaSeleccionado);
+      return;
     }
+    if (cambiosPos.size > 0) {
+      const salir = confirm(
+        `Tenés ${cambiosPos.size} mesa(s) movida(s) sin guardar. ¿Salir y descartar los cambios?`
+      );
+      if (!salir) return;
+      deshacerCambios();
+    }
+    setEditMode(false);
+    cargarMesas(diaSeleccionado);
   });
 }
 
+// Con una mesa elegida, clickear un lugar vacío del mapa la lleva ahí.
 if (mapaEl) {
   mapaEl.addEventListener("click", (ev) => {
     if (!editMode || !mesaActual) return;
     if (ev.target.closest(".hotspot")) return;
-    const rect = mapaEl.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * 100;
-    const y = ((ev.clientY - rect.top) / rect.height) * 100;
-    mesaActual.x = Math.min(100, Math.max(0, x));
-    mesaActual.y = Math.min(100, Math.max(0, y));
-    renderHotspots();
-    const el = hotspotsEl.querySelector(`[data-id="${mesaActual.id}"]`);
-    if (el) el.classList.add("is-selected");
+    const p = posicionEnMapa(ev);
+    moverMesa(mesaActual, p.x, p.y);
   });
 }
+
+// Flechas del teclado: ajuste fino de la mesa elegida.
+document.addEventListener("keydown", (ev) => {
+  if (!editMode || !mesaActual) return;
+  if (ev.target.closest("input, textarea, select")) return;
+  const paso = ev.shiftKey ? 1 : 0.2;
+  const delta = {
+    ArrowLeft: [-paso, 0],
+    ArrowRight: [paso, 0],
+    ArrowUp: [0, -paso],
+    ArrowDown: [0, paso],
+  }[ev.key];
+  if (!delta) return;
+  ev.preventDefault();
+  moverMesa(mesaActual, mesaActual.x + delta[0], mesaActual.y + delta[1]);
+});
+
+window.addEventListener("beforeunload", (ev) => {
+  if (cambiosPos.size === 0) return;
+  ev.preventDefault();
+  ev.returnValue = "";
+});
 
 async function cargarSesion() {
   try {

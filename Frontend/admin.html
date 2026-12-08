@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Non Stop · Admin reservas</title>
-  <link rel="stylesheet" href="style.css?v=20261103" />
+  <link rel="stylesheet" href="style.css?v=20261208b" />
 </head>
 <body>
   <header class="hero">
@@ -22,7 +22,7 @@
         <div class="admin-field">
           <label class="res-form__label" for="adminKey">Clave admin</label>
           <input class="res-form__input" id="adminKey" type="password" autocomplete="off"
-                 placeholder="Clave de config.local.php" />
+                 placeholder="No hace falta si entraste con la cuenta admin" />
         </div>
         <div class="admin-field">
           <label class="res-form__label" for="adminEstado">Estado</label>
@@ -53,7 +53,7 @@
             </tr>
           </thead>
           <tbody id="adminRows">
-            <tr><td colspan="7">Ingresá la clave y apretá Cargar.</td></tr>
+            <tr><td colspan="7">Entrá con la cuenta admin o ingresá la clave y apretá Cargar.</td></tr>
           </tbody>
         </table>
       </div>
@@ -71,6 +71,12 @@
       ));
     }
 
+    // Con la sesión de una cuenta admin no hace falta la clave: solo se manda
+    // el header si se escribió algo.
+    function headersAdmin(key, base) {
+      return key ? { ...base, "X-Admin-Key": key } : base;
+    }
+
     function clave() {
       return $("adminKey").value.trim();
     }
@@ -78,14 +84,14 @@
     async function cargar() {
       const key = clave();
       const estado = $("adminEstado").value;
-      if (!key) { $("adminStatus").textContent = "Escribí la clave admin."; return; }
       $("adminStatus").textContent = "Cargando...";
       try {
         const r = await fetch(`api/admin.php?estado=${encodeURIComponent(estado)}`, {
           cache: "no-store",
-          headers: { Accept: "application/json", "X-Admin-Key": key },
+          headers: headersAdmin(key, { Accept: "application/json" }),
         });
         const d = await r.json();
+        if (r.status === 403) throw new Error("Entrá con la cuenta admin desde la portada o escribí la clave admin.");
         if (!r.ok || !d.ok) throw new Error(d.error || "Error");
         $("adminStatus").textContent = `${d.reservas.length} reservas · Vie ${d.fechas.viernes} / Sáb ${d.fechas.sabado}`;
         const tb = $("adminRows");
@@ -128,11 +134,10 @@
       try {
         const r = await fetch("api/admin.php", {
           method: "POST",
-          headers: {
+          headers: headersAdmin(key, {
             "Content-Type": "application/json",
             Accept: "application/json",
-            "X-Admin-Key": key,
-          },
+          }),
           body: JSON.stringify({ id, estado }),
         });
         const d = await r.json();
@@ -144,10 +149,16 @@
     }
 
     $("btnCargar").addEventListener("click", cargar);
+
+    // Si ya hay una sesión admin abierta, la lista se carga sola.
+    fetch("api/auth/sesion.php", { cache: "no-store", headers: { Accept: "application/json" } })
+      .then((r) => r.json())
+      .then((d) => { if (d.ok && d.usuario && d.usuario.rol === "admin") cargar(); })
+      .catch(() => {});
     $("adminKey").addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") cargar();
     });
   </script>
-  <script src="estado.js?v=20261103" defer></script>
+  <script src="estado.js?v=20261208b" defer></script>
 </body>
 </html>

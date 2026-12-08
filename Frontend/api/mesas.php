@@ -79,6 +79,11 @@ foreach ($mesas as $m) {
     'estado_base' => $m['estado_base'],
     'bloqueada_en_fecha' => $bloqueada,
     'precioInfo' => $precioInfo,
+    // Precio y consumo de los dos días, para el cuadro de info del mapa.
+    'precios' => $vendible ? [
+      'viernes' => $map[$m['categoriaPrecio']]['viernes'] ?? null,
+      'sabado' => $map[$m['categoriaPrecio']]['sabado'] ?? null,
+    ] : null,
     'publica' => ['nombre' => $m['publica_nombre'], 'instagram' => $m['publica_instagram']],
   ];
 }

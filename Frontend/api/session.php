@@ -47,6 +47,14 @@ function usuario_actual(): ?array {
   return $u;
 }
 
+// Acceso de administración: alcanza con haber entrado con una cuenta de rol
+// "admin". Si no, se sigue aceptando la clave ADMIN_KEY (header X-Admin-Key).
+function check_admin_acceso(?array $body = null): void {
+  $u = usuario_actual();
+  if ($u !== null && ($u['rol'] ?? '') === 'admin') return;
+  check_admin(admin_key($body));
+}
+
 function usuario_id_actual(): ?int {
   $u = usuario_actual();
   return $u ? (int)$u['id'] : null;

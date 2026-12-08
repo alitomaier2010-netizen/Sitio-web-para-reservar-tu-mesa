@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Non Stop · Reservá tu mesa</title>
-  <link rel="stylesheet" href="style.css?v=20261103" />
+  <link rel="stylesheet" href="style.css?v=20261208b" />
 </head>
 <body>
   <header class="hero">
@@ -19,6 +19,23 @@
     </div>
   </header>
 
+  <div class="edit-bar" id="editBar" hidden>
+    <p class="edit-bar__ayuda">
+      Arrastrá las mesas para moverlas. Con una mesa elegida también podés usar
+      las flechas del teclado (con Shift se mueve más rápido).
+    </p>
+    <div class="edit-bar__acciones">
+      <span class="edit-bar__estado" id="editEstado">Sin cambios</span>
+      <button type="button" id="btnDeshacer" class="tool-btn" disabled>Deshacer cambios</button>
+      <button type="button" id="btnGuardarPos" class="tool-btn tool-btn--primario" disabled>Guardar posiciones</button>
+    </div>
+  </div>
+
+  <aside class="mesa-flotante" id="mesaFlotante" hidden aria-live="polite" aria-label="Información de la mesa elegida">
+    <button type="button" class="mesa-flotante__cerrar" id="mesaFlotanteCerrar" aria-label="Cerrar">×</button>
+    <div id="mesaFlotanteBody"></div>
+  </aside>
+
   <main class="mapa-wrap">
     <div class="mapa" id="mapa">
       <img src="Mapas-limpio.jpg" alt="Plano del piso de Non Stop" class="mapa__img" id="mapaImg" />
@@ -32,8 +49,8 @@
     </div>
   </section>
 
-  <script src="data.js?v=20261103"></script>
-  <script src="script.js?v=20261103"></script>
-  <script src="estado.js?v=20261103" defer></script>
+  <script src="data.js?v=20261208b"></script>
+  <script src="script.js?v=20261208b"></script>
+  <script src="estado.js?v=20261208b" defer></script>
 </body>
 </html>

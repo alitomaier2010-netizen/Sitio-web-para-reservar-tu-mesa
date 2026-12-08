@@ -1,6 +1,7 @@
 <?php
-// Panel admin. La clave va en el header X-Admin-Key (o en el body JSON),
-// NUNCA en la URL: así no queda registrada en los logs de Apache.
+// Panel admin. Acceso: sesión de una cuenta con rol "admin", o la clave
+// ADMIN_KEY en el header X-Admin-Key (nunca en la URL, para que no quede en
+// los logs de Apache).
 //
 // GET  api/admin.php?estado=pendiente|confirmada|cancelada|todas
 // POST api/admin.php  { id, estado } -> cambia pendiente/confirmada/cancelada
@@ -12,7 +13,7 @@ header('X-Robots-Tag: noindex, nofollow');
 $pdo = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-  check_admin(admin_key());
+  check_admin_acceso();
 
   $estado = $_GET['estado'] ?? 'todas';
   $where = '';
@@ -52,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   check_mismo_origen();
 
   $b = body_json();
-  check_admin(admin_key($b));
+  check_admin_acceso($b);
 
   // Guardar posiciones del mapa (modo edición ⚙)
   if (($b['action'] ?? '') === 'posiciones') {

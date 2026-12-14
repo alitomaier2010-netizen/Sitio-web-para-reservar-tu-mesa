@@ -1,4 +1,5 @@
-// Portada: acceso opcional (login / registro / continuar sin cuenta).
+// Portada: login / registro / continuar sin cuenta (sin cuenta solo se mira:
+// para reservar mesa y sacar consumo hace falta entrar).
 // Si ya hay sesión, entra directo al menú y saluda con el nombre de la cuenta.
 
 // Carpeta de este script (Frontend/): la portada vive fuera de ella.
@@ -79,7 +80,7 @@ function entrarAlSitio(usuario) {
     saludoEl.innerHTML = `Hola, <strong>${esc(USUARIO.nombre_completo)}</strong>`;
     btnSesionEl.textContent = "Cerrar sesión";
   } else {
-    saludoEl.textContent = "Estás navegando sin cuenta";
+    saludoEl.textContent = "Estás sin cuenta: podés mirar, pero para reservar o sacar consumo tenés que iniciar sesión";
     btnSesionEl.textContent = "Iniciar sesión";
   }
 }
@@ -260,6 +261,12 @@ btnSesionEl.addEventListener("click", async () => {
     }
   } catch (e) {
     // Si la base no responde, la portada igual deja seguir sin cuenta.
+  }
+  // Si viene de "Iniciar sesión" del mapa o de consumo (?entrar=1), muestra el
+  // login aunque antes haya elegido "continuar sin cuenta".
+  if (new URLSearchParams(location.search).has("entrar")) {
+    limpiarInvitado();
+    history.replaceState(null, "", location.pathname);
   }
   // Si ya había elegido "continuar sin cuenta", vuelve directo a los 3 botones.
   if (esInvitado()) {

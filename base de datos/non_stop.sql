@@ -149,8 +149,8 @@ INSERT INTO publicos (id, nombre, instagram) VALUES
 INSERT INTO mesas (id, sector_id, categoria_precio_id, pos_x, pos_y, capacidad, estado, publica_id) VALUES
   ('1', 1, 1, 33.71, 19.96, 10, 'disponible', 1),
   ('2', 1, 1, 39.21, 17.54, 10, 'disponible', 1),
-  ('3', 1, 1, 49.40, 16.91, 10, 'disponible', 1),
-  ('4', 1, 1, 59.32, 17.54, 10, 'disponible', 1),
+  ('3', 1, 1, 45.07, 18.61, 10, 'disponible', 1),
+  ('4', 1, 1, 75.37, 8.41, 10, 'disponible', 1),
   ('5', 1, 1, 65.08, 19.96, 10, 'disponible', 1),
   ('A', 3, NULL, 28.35, 27.70, 6, 'disponible', 1),
   ('B', 3, NULL, 28.35, 30.74, 6, 'disponible', 1),

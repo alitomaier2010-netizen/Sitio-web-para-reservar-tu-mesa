@@ -184,3 +184,11 @@ function usuario_publico(array $u): array {
     'rol' => $u['rol'] ?? 'cliente',
   ];
 }
+
+// Reservas activas de una cuenta (pendientes o confirmadas, de hoy en adelante).
+function reservas_activas(PDO $pdo, int $usuarioId): int {
+  $st = $pdo->prepare("SELECT COUNT(*) FROM reservas
+    WHERE usuario_id = ? AND estado IN ('pendiente','confirmada') AND fecha_evento >= CURDATE()");
+  $st->execute([$usuarioId]);
+  return (int)$st->fetchColumn();
+}

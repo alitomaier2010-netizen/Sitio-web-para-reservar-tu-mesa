@@ -1,6 +1,6 @@
 <?php
 // GET api/estado.php
-// Chequeo liviano para el badge XAMPP: confirma que PHP y MySQL responden.
+// Chequeo liviano para el badge de la base de datos: confirma que PHP y MySQL responden.
 require_once __DIR__ . '/db.php';
 
 $pdo = db();

@@ -440,6 +440,55 @@ body::before {
   margin: 0.75rem 0 0;
 }
 
+/* Aviso de horario de llegada (se pierde la seña después de las 2:30). */
+.aviso-puerta {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.aviso-puerta__icono {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+.aviso-puerta__texto {
+  margin: 0;
+  color: #ffd2d2;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Sin cuenta: mensaje chico en rojo en lugar del formulario. */
+.pedir-cuenta {
+  margin: 1rem 0 0;
+  color: #ef4444;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.pedir-cuenta[hidden] {
+  display: none;
+}
+
+.pedir-cuenta a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.reserva-limite {
+  margin: 0.6rem 0 0;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
 .admin__status {
   margin: 0.7rem 0 0;
   font-size: 0.85rem;
@@ -1288,7 +1337,7 @@ body.sin-scroll {
   text-transform: uppercase;
 }
 
-/* ---------- Badge XAMPP (estado de MySQL) ---------- */
+/* ---------- Badge de la base de datos (estado de MySQL) ---------- */
 
 .db-badge {
   position: fixed;

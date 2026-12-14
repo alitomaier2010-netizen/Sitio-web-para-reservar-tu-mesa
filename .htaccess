@@ -1,4 +1,4 @@
-# Non Stop - Apache en la raiz del sitio (htdocs/non_stop).
+# Non Stop - Apache en la raiz del sitio (la carpeta del proyecto en el servidor).
 # Entrada del sitio: la portada. El resto vive en Frontend/ (con su propio .htaccess).
 DirectoryIndex portada.html
 
@@ -20,6 +20,14 @@ ServerSignature Off
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule (^|/)\.git(/|$) - [F,L,NC]
+</IfModule>
+
+# HTML, JS y CSS: el navegador tiene que preguntar siempre si hay versión nueva
+# (si no, después de un git pull se puede seguir viendo el mapa viejo).
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>
 
 # Archivos que nunca se sirven al navegador: configuración, claves, backups,

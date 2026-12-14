@@ -35,6 +35,12 @@ let API_OK = false;
 let editMode = false;
 let USUARIO = null;
 
+// Reglas de reserva (las mismas que controla api/reservar.php).
+// Para reservar hace falta una cuenta; sin cuenta solo se mira el mapa.
+const LIMITE_CUENTA = 10;
+const URL_ENTRAR = "../portada.html?entrar=1";
+const AVISO_PUERTA = "Si no estás en puerta antes de las 2:30 AM, se pierde la seña y la mesa.";
+
 // Modo edición: posiciones tal como están guardadas en MySQL y mesas movidas
 // que todavía no se guardaron.
 const posGuardada = {};
@@ -60,7 +66,7 @@ function fechaLinda(iso) {
 }
 
 async function apiGet(url) {
-  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  const r = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
@@ -318,7 +324,7 @@ function mensajeReservaLocal(m, precioInfo) {
   const detalle = precioInfo.full
     ? `${formatoARS.format(precioInfo.precio)} full`
     : `${formatoARS.format(precioInfo.precio)} de mesa con ${formatoARS.format(precioInfo.consumo)} de consumo`;
-  return `Hola! Quiero reservar la mesa ${m.id} (${m.sector}) para el ${diaLabel}${fecha}. Vi que sale ${detalle}.`;
+  return `Hola! Quiero reservar la mesa ${m.id} (${m.sector}) para el ${diaLabel}${fecha}. Vi que sale ${detalle}. Entiendo que si no estoy en puerta antes de las 2:30 AM pierdo la seña y la mesa.`;
 }
 
 // El panel se vuelve a dibujar después de reservar, así que el aviso hay que
@@ -368,6 +374,11 @@ async function reservarMesa() {
       body: JSON.stringify(payload),
     });
     const d = await r.json();
+    if (d && d.login) {
+      USUARIO = null;
+      mostrarInfo(mesaActual);
+      return;
+    }
     if (!r.ok || !d.ok) throw new Error(d.error || `HTTP ${r.status}`);
 
     try {
@@ -377,7 +388,7 @@ async function reservarMesa() {
     mesaActual.disponibleFecha = false;
     renderHotspots();
     mostrarInfo(mesaActual);
-    avisoReserva(`¡Reserva #${d.reserva_id} guardada! Se copió el mensaje, pegalo en Instagram.`);
+    avisoReserva(`¡Reserva #${d.reserva_id} guardada! Se copió el mensaje, pegalo en Instagram. Recordá: ${d.aviso || AVISO_PUERTA}`);
     window.open(d.instagram_url, "_blank", "noopener");
     return;
   } catch (e) {
@@ -492,6 +503,7 @@ function mostrarInfo(m) {
       </a>
     </div>
 
+    ${USUARIO ? `
     <div class="res-form">
       <label class="res-form__label" for="resNombre">Tu nombre</label>
       <input class="res-form__input" id="resNombre" type="text" maxlength="100" placeholder="Ej: Alexis" autocomplete="name" />
@@ -499,10 +511,19 @@ function mostrarInfo(m) {
       <input class="res-form__input" id="resContacto" type="text" maxlength="100" placeholder="Ej: 11 1234 5678 / @usuario" autocomplete="tel" />
     </div>
 
+    <div class="aviso-puerta" role="note">
+      <span class="aviso-puerta__icono" aria-hidden="true">⏰</span>
+      <p class="aviso-puerta__texto">${esc(AVISO_PUERTA)}</p>
+    </div>
+
     <button type="button" id="btnReservar" class="btn-reservar" ${puedeReservar ? "" : "disabled"}>
       ${reservada ? "Mesa ya reservada para esa fecha" : "Reservar mesa"}
     </button>
+    <p class="reserva-limite">Con tu cuenta podés tener hasta ${LIMITE_CUENTA} reservas activas.</p>
     <p id="reservaAviso" class="reserva-aviso" hidden></p>
+    ` : `
+    <p class="pedir-cuenta" role="note">Debés <a href="${URL_ENTRAR}">loguearte</a> para poder reservar una mesa.</p>
+    `}
   `;
 
   infoMesaContentEl.querySelectorAll(".dia-btn").forEach((b) => {
@@ -517,7 +538,7 @@ function mostrarInfo(m) {
   }
 
   const btnReservar = document.getElementById("btnReservar");
-  if (btnReservar && puedeReservar) {
+  if (USUARIO && btnReservar && puedeReservar) {
     btnReservar.addEventListener("click", reservarMesa);
   }
 }
@@ -738,11 +759,15 @@ async function cargarSesion() {
   if (adminTools && USUARIO && USUARIO.rol === "admin") {
     adminTools.hidden = false;
   }
+  // Si alguien eligió una mesa antes de que llegara la sesión, redibujamos el
+  // panel para mostrar el formulario (con cuenta) o el aviso (sin cuenta).
+  if (mesaActual) mostrarInfo(mesaActual);
 }
 
+// Las mesas se dibujan recién cuando responde MySQL, así nunca se ven las
+// posiciones viejas de data.js (las que mueve el admin viven en la base).
+// Si la API no responde, cargarMesas dibuja igual con data.js de respaldo.
 (async function init() {
-  renderHotspots();
-  await cargarSesion();
-  await cargarFechas();
-  await cargarMesas(null);
+  await Promise.all([cargarSesion(), cargarMesas(null)]);
+  if (!FECHAS.viernes) await cargarFechas();
 })();

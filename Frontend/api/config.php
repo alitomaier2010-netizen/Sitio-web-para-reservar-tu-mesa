@@ -3,7 +3,7 @@
 //
 // Los valores sensibles (contraseña de MySQL y clave del panel admin) viven en
 // config.local.php, que NO se sube al repositorio. Si ese archivo no existe, se
-// usan estos valores por defecto (solo sirven para un XAMPP recién instalado).
+// usan estos valores por defecto (los del MySQL del servidor del colegio).
 //
 // Para poner el sitio en marcha: copiá config.example.php a config.local.php y
 // completá DB_PASS y ADMIN_KEY.
@@ -28,6 +28,13 @@ if (!defined('ADMIN_KEY')) define('ADMIN_KEY', 'CAMBIAR_EN_config.local.php');
 
 if (!defined('PUBLIC_NOMBRE')) define('PUBLIC_NOMBRE', 'Aramis');
 if (!defined('PUBLIC_INSTAGRAM')) define('PUBLIC_INSTAGRAM', 'ara.nonstop');
+
+// Para reservar y sacar consumo hace falta una cuenta. Máximo de reservas
+// activas por cuenta (pendientes o confirmadas, de hoy en adelante).
+if (!defined('RESERVAS_MAX_CUENTA')) define('RESERVAS_MAX_CUENTA', 10);
+
+// Aviso que se muestra al reservar.
+if (!defined('AVISO_RESERVA')) define('AVISO_RESERVA', 'Si no estás en puerta antes de las 2:30 AM, se pierde la seña y la mesa.');
 
 // El boliche y la base trabajan en hora de Argentina. Sin esto, PHP usa la
 // zona horaria de php.ini (acá estaba en Europe/Berlin) y las fechas de las

@@ -24,6 +24,19 @@ let ZONAS = [];
 let MAX_PERSONAS = 6;
 let USUARIO = null;
 
+// Sin cuenta no se puede sacar consumo: se muestra el aviso y se bloquea el botón.
+function pintarAcceso() {
+  const pedir = document.getElementById("pedirCuenta");
+  if (pedir) pedir.hidden = !!USUARIO;
+  if (!USUARIO) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Sacar consumo";
+  } else if (btnEl.textContent !== "Guardando...") {
+    btnEl.disabled = false;
+    btnEl.textContent = "Sacar consumo";
+  }
+}
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -136,6 +149,7 @@ async function cargarSesion() {
   } catch (e) {
     // Sin sesión (o sin base): se sigue como invitado.
   }
+  pintarAcceso();
 }
 
 consumoEl.addEventListener("input", refrescarResumen);
@@ -143,6 +157,7 @@ consumoEl.addEventListener("input", refrescarResumen);
 formEl.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   avisoEl.hidden = true;
+  if (!USUARIO) return pintarAcceso();
 
   const zona = zonaElegida();
   if (!zona) return mostrarAviso("Elegí una zona", "error");
@@ -170,6 +185,11 @@ formEl.addEventListener("submit", async (ev) => {
       body: JSON.stringify(payload),
     });
     const d = await r.json();
+    if (d && d.login) {
+      USUARIO = null;
+      mostrarAviso(d.error, "error");
+      return;
+    }
     if (!r.ok || !d.ok) throw new Error(d.error || `HTTP ${r.status}`);
 
     try { await navigator.clipboard.writeText(d.mensaje); } catch (e) {}
@@ -187,8 +207,8 @@ formEl.addEventListener("submit", async (ev) => {
   } catch (e) {
     mostrarAviso(`No se pudo guardar: ${e.message}`, "error");
   } finally {
-    btnEl.disabled = false;
     btnEl.textContent = "Sacar consumo";
+    pintarAcceso();
   }
 });
 

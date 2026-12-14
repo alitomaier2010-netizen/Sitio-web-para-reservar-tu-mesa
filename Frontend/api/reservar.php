@@ -18,8 +18,12 @@ $fecha_in = trim((string)($b['fecha_evento'] ?? ''));
 $nombre = trim((string)($b['cliente_nombre'] ?? ''));
 $contacto = trim((string)($b['cliente_contacto'] ?? ''));
 
+// Solo se reserva con una cuenta: sin sesión no se guarda nada.
 $usuario = usuario_actual();
-$usuario_id = $usuario ? (int)$usuario['id'] : null;
+if ($usuario === null) {
+  json_error('Para reservar una mesa tenés que entrar con tu cuenta.', 401, ['login' => true]);
+}
+$usuario_id = (int)$usuario['id'];
 
 if ($mesa_id === '') {
   json_error('Falta mesa_id');
@@ -70,11 +74,24 @@ if ($diaDeFecha !== $dia) {
   json_error('La fecha elegida no es ' . $dia);
 }
 
-// Freno anti-spam: una misma IP o cuenta no puede bloquear el mapa entero.
-rate_limit('reserva', $usuario['email'] ?? '', 6, 10, false);
+// Freno anti-spam: muchos intentos seguidos desde la misma IP o cuenta.
+rate_limit('reserva', $usuario['email'] ?? '', 12, 10, false);
+
+$esAdmin = ($usuario['rol'] ?? '') === 'admin';
 
 try {
   $pdo->beginTransaction();
+
+  // Tope de reservas activas por cuenta (pendientes o confirmadas, de hoy en
+  // adelante). La cuenta admin no tiene tope (reserva para los clientes).
+  if (!$esAdmin) {
+    $maximo = RESERVAS_MAX_CUENTA;
+    $activas = reservas_activas($pdo, $usuario_id);
+    if ($activas >= $maximo) {
+      $pdo->rollBack();
+      json_error("Llegaste al máximo de $maximo reservas activas por cuenta.", 429, ['limite' => $maximo, 'activas' => $activas]);
+    }
+  }
 
   // Bloqueamos la mesa para chequear sin carreras (doble click / 2 clientes a la vez)
   $st = $pdo->prepare("
@@ -172,11 +189,12 @@ if ($pr['consumo'] === null) {
 }
 $diaLabel = $dia === 'viernes' ? 'viernes' : 'sábado';
 $fechaLinda = DateTime::createFromFormat('Y-m-d', $fecha_evento)->format('d/m/Y');
-$mensaje = "Hola! Quiero reservar la mesa $mesa_id ({$mesa['sector']}) para el $diaLabel $fechaLinda. Vi que sale $detalle. Soy $nombre.";
+$mensaje = "Hola! Quiero reservar la mesa $mesa_id ({$mesa['sector']}) para el $diaLabel $fechaLinda. Vi que sale $detalle. Soy $nombre. Entiendo que si no estoy en puerta antes de las 2:30 AM pierdo la seña y la mesa.";
 
 json_out([
   'ok' => true,
   'reserva_id' => $reserva_id,
+  'aviso' => AVISO_RESERVA,
   'mesa_id' => $mesa_id,
   'dia' => $dia,
   'fecha_evento' => $fecha_evento,

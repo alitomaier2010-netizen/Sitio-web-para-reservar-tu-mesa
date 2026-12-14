@@ -5,20 +5,21 @@ mesa (sector, capacidad, precio y consumo mínimo según el día) y reserva guar
 en MySQL + mensaje para Instagram.
 
 **Entrada: `portada.html`** con tres botones: reservar mesa, precios de barra
-(carta) y "Salir - Consumo" (elegir zona y sacar consumo). La portada permite
-**entrar con una cuenta o seguir sin registrarse**; la cuenta es siempre opcional.
+(carta) y "Salir - Consumo" (elegir zona y sacar consumo). Para **reservar mesa y
+sacar consumo hace falta una cuenta**; sin cuenta solo se puede mirar el mapa, la
+carta y las zonas.
 
 ## Estructura
 
 ```
-portada.html             portada (suelta en la raíz): acceso opcional + los 3 botones
+portada.html             portada (suelta en la raíz): login / registro + los 3 botones
 index.html               respaldo: redirige a portada.html si el .htaccess no se aplica
 .htaccess                portada como página de inicio + headers de seguridad
 configurar_servidor.php  asistente para crear config.local.php e importar MySQL (CLI)
 
 Frontend/               resto del sitio + backend
-  portada.js             login / registro / continuar sin cuenta + saludo
-  estado.js              badge XAMPP (MySQL conectado / desconectado)
+  portada.js             login / registro / solo mirar + saludo
+  estado.js              badge de la base (MySQL conectado / desconectado)
   carta.html              carta de barra (formato de 2 columnas)
   carta.js                render de la carta desde la API
   consumo.html            "Salir - Consumo": zona + personas + monto
@@ -42,7 +43,7 @@ Frontend/               resto del sitio + backend
     auth/login.php        POST valida contraseña e inicia sesión
     auth/logout.php       POST cierra sesión
     auth/sesion.php       GET devuelve la cuenta logueada (o null)
-    estado.php            GET chequeo liviano para el badge XAMPP
+    estado.php            GET chequeo liviano para el badge de la base
     fechas.php            GET -> { hoy, viernes, sabado }
     mesas.php             GET ?dia&fecha -> 112 mesas con disponible/estado/precio PARA ESA FECHA
     reservar.php          POST { mesa_id, dia | fecha_evento, cliente_nombre, cliente_contacto }
@@ -51,41 +52,16 @@ Frontend/               resto del sitio + backend
     consumo.php           GET zonas / POST registra el consumo
 
 base de datos/
-  non_stop.sql            esquema v4 + datos (CREATE DATABASE non_stop)
-
-instalar_xampp.bat        copia el sitio a C:\xampp\htdocs\non_stop e importa el SQL
+  non_stop.sql            esquema completo + datos (para una base vacía)
+  actualizar_servidor.sql actualiza una base ya cargada sin borrar datos
+                          (cuenta admin y posiciones de las mesas)
 ```
 
-## Cómo correrlo (XAMPP)
+## Servidor del colegio (Linux + git)
 
-1. Abrí **XAMPP Control Panel** y encendé **Apache** + **MySQL**.
-2. Creá `Frontend/api/config.local.php` copiando `config.example.php` y completá
-   la contraseña de MySQL y una clave admin larga.
-3. Doble click en `instalar_xampp.bat` (o manual):
-   - Copiar `Frontend/` a `C:\xampp\htdocs\non_stop\Frontend\` y `portada.html` + `.htaccess` a `C:\xampp\htdocs\non_stop\`
-   - En phpMyAdmin (`http://localhost/phpmyadmin`) importar `base de datos/non_stop.sql`
-4. Abrí `http://localhost/non_stop/` (la portada). El mapa está en `.../Frontend/index.html`,
-   la carta en `.../Frontend/carta.html`, el consumo en `.../Frontend/consumo.html` y el admin en
-   `.../Frontend/admin.html`.
-
-Ojo: `non_stop.sql` usa `CREATE TABLE` sin `IF NOT EXISTS`. Importarlo sobre una base
-ya cargada tira `ERROR 1050 Table already exists` pero **no borra nada**; si querés
-empezar de cero, primero `DROP DATABASE non_stop;` en phpMyAdmin.
-
-Alternativa sin Apache (igual necesita MySQL encendido):
-
-```bash
-cd "Sitio web de Non Stop"
-"C:\xampp\php\php.exe" -S 127.0.0.1:8081
-```
-
-Abrir `http://127.0.0.1:8081/`. Si servís con `python -m http.server`, el PHP no
-corre: el badge XAMPP queda en rojo y las reservas no se guardan (solo Instagram).
-
-## Publicar en el servidor del colegio (Linux + git)
-
-El servidor tiene un clone del repositorio en la carpeta que se abre como
-`http://server-prog/Maier`.
+El sitio y los datos viven en el servidor del colegio. El servidor tiene un
+clone del repositorio en la carpeta que se abre como `https://server-prog/Maier`
+y la base se administra en `https://server-prog/phpmyadmin`.
 
 1. En el servidor: `git pull` para traer los archivos actualizados.
 2. Una sola vez: `php configurar_servidor.php`. Pide host, usuario y contraseña
@@ -102,21 +78,43 @@ El servidor tiene un clone del repositorio en la carpeta que se abre como
 lo pisa. Si se cambia la contraseña de MySQL, se edita ese archivo en el
 servidor o se borra y se vuelve a correr el asistente.
 
-## Cuentas de usuario (opcionales)
+### Actualizar una base que ya está cargada
+
+`non_stop.sql` usa `CREATE TABLE` sin `IF NOT EXISTS`: sirve para una base vacía.
+Volver a importarlo sobre una base cargada tira `Table already exists`, y si se
+borra la base para importarlo de cero se pierden las reservas, las cuentas y las
+posiciones que guardó el admin.
+
+Para una base que ya existe se usa `base de datos/actualizar_servidor.sql`: en
+phpMyAdmin elegí la base `non_stop` > pestaña **SQL** > pegá el archivo >
+**Continuar**. No borra nada y se puede correr varias veces. Asegura la cuenta
+admin y pone las mesas en las posiciones del archivo (pisa las del servidor).
+
+### Las posiciones de las mesas
+
+Las mueve la cuenta admin desde el mapa (⚙ Editar mapa > Guardar posiciones) y
+se guardan en la tabla `mesas` de la base **en la que estás**. Todas las cuentas
+(y quien mira sin cuenta) leen esa misma tabla, así que el cambio se ve enseguida al
+recargar. Lo que se mueve en otra base (otra PC) no llega solo al servidor.
+
+## Cuentas de usuario
 
 - **Registro**: nombre completo + correo + contraseña (mínimo 8 caracteres).
 - **Login**: correo + contraseña. La contraseña se guarda con `password_hash()`
   (bcrypt) y se valida con `password_verify()`; nunca en texto plano.
-- **Continuar sin cuenta**: no crea usuario y muestra el mensaje patrocinador de
-  Non Stop. Reservar y sacar consumo siguen funcionando sin cuenta.
+- **Solo mirar (sin cuenta)**: no crea usuario y muestra el mensaje patrocinador
+  de Non Stop. Se puede ver el mapa, la carta y las zonas, pero **no reservar ni
+  sacar consumo**: el mapa y la página de consumo muestran un botón para iniciar
+  sesión (`portada.html?entrar=1`) y la API responde 401 sin sesión.
 - La sesión dura **30 días** (cookie `NS_SESION`, HttpOnly, SameSite=Lax) y se
   regenera el ID al entrar.
 - Si hay sesión, la portada saluda con el nombre de la cuenta y los formularios de
   reserva/consumo precargan el nombre.
-- `reservas.usuario_id` y `consumos.usuario_id` quedan en `NULL` cuando la persona
-  navega sin cuenta.
-- Límite de intentos: login 8 fallos / 15 min, registro 5 / hora, reservas y
-  consumos 6 / 10 min por IP o correo.
+- Límite de intentos: login 8 fallos / 15 min, registro 5 / hora, reservas
+  12 / 10 min y consumos 6 / 10 min por IP o correo.
+- **Tope de reservas activas** (pendientes o confirmadas, de hoy en adelante):
+  **10 por cuenta**. La cuenta admin no tiene tope. Se cambia en `config.php`
+  (`RESERVAS_MAX_CUENTA`).
 
 ## Las tres secciones
 
@@ -132,13 +130,15 @@ servidor o se borra y se vuelve a correr el asistente.
   `precio/consumo_acordado` → copia el mensaje del servidor → abre Instagram.
   Acepta mandar `dia` **o** solo `fecha_evento` (lo deriva del día de la semana).
 - **Validaciones**: solo viernes/sábado, desde hoy y hasta un año, sin `<>` en nombre
-  o contacto, y límite de intentos por IP/cuenta.
+  o contacto, límite de intentos por IP/cuenta y tope de reservas activas.
+- **Horario de llegada**: el form y el mensaje de Instagram avisan que si no están
+  en puerta antes de las 2:30 AM se pierde la seña y la mesa (`AVISO_RESERVA` en
+  `config.php`).
 - **Anti desync**: la fuente es MySQL (`api/mesas.php`). `data.js` es solo fallback.
-- **Modo edición ⚙**: botón en el header. Elegís una mesa, clickeás el mapa para
-  moverla, "Copiar JSON" (para `data.js`) o "Guardar en DB" (pide clave admin y hace
-  `UPDATE mesas SET pos_x/pos_y`).
-- **Admin**: `admin.html` pide la clave y la manda en el header `X-Admin-Key`
-  (nunca en la URL). Filtra por estado y confirma/cancela; al cancelar se libera la
+- **Modo edición ⚙** (solo cuenta admin): arrastrás las mesas o las movés con las
+  flechas y "Guardar posiciones" hace `UPDATE mesas SET pos_x/pos_y`.
+- **Admin**: `admin.html` entra con la sesión de la cuenta admin (o con la clave
+  `X-Admin-Key`). Filtra por estado y confirma/cancela; al cancelar se libera la
   fecha. Muestra también la cuenta asociada, si la hay.
 
 **2. Precios barra** (`carta.html`) — la carta con el formato del boceto: dos
@@ -160,10 +160,10 @@ Todo sale de MySQL: `carta_categorias` (con `columna` izq/der y `nota` del tipo
 - No hay pago online: guarda en `consumos`, copia el mensaje y abre Instagram para
   coordinar y pagar el precinto presencialmente.
 
-## Badge XAMPP
+## Badge de la base de datos
 
-Todas las páginas muestran abajo a la derecha un pequeño cuadrado con el logo XAMPP
-y una marca de estado:
+Todas las páginas muestran abajo a la derecha un pequeño cuadrado con un ícono de
+base de datos y una marca de estado:
 
 - **✓ verde**: PHP y MySQL responden (`api/estado.php`).
 - **✕ roja**: no se pudo conectar.

@@ -1,0 +1,148 @@
+-- Non Stop · actualizar una base non_stop que YA está cargada en el servidor.
+--
+-- Cómo usarlo (phpMyAdmin del colegio):
+--   1. Elegí la base non_stop en la lista de la izquierda.
+--   2. Pestaña SQL > pegá todo este archivo > Continuar.
+--
+-- No borra reservas, consumos ni cuentas. Se puede correr las veces que haga
+-- falta. Hace dos cosas:
+--   1. Asegura la cuenta admin (usuario "alitopro2010").
+--   2. Pone las mesas del mapa en las posiciones de este archivo.
+--
+-- OJO con el paso 2: reemplaza las posiciones que haya en el servidor por las
+-- de acá. Si después movés mesas con el modo admin en el servidor, esos cambios
+-- se guardan solos en MySQL y no hace falta volver a correr este archivo.
+
+-- 1. Cuenta admin ------------------------------------------------------------
+INSERT INTO usuarios (email, nombre_completo, password_hash, rol, activo)
+VALUES (
+  'alitopro2010@nonstop.local',
+  'Alitopro Admin',
+  '$2y$10$CQ4pyIt6cWSWJ4/s/q4twOIkNHyJcvfvpxsHiTiYOukIRncDKEwTm',
+  'admin',
+  TRUE
+)
+ON DUPLICATE KEY UPDATE
+  rol = 'admin',
+  activo = TRUE;
+
+-- 2. Posiciones de las mesas (x / y en % del plano) --------------------------
+UPDATE mesas m
+JOIN (
+  SELECT '1' AS id, 33.71 AS x, 19.96 AS y
+  UNION ALL SELECT '2', 39.21, 17.54
+  UNION ALL SELECT '3', 45.07, 18.61
+  UNION ALL SELECT '4', 75.37, 8.41
+  UNION ALL SELECT '5', 65.08, 19.96
+  UNION ALL SELECT '6', 38.47, 26.56
+  UNION ALL SELECT '7', 48.93, 26.56
+  UNION ALL SELECT '8', 53.62, 26.56
+  UNION ALL SELECT '9', 63.67, 26.56
+  UNION ALL SELECT '10', 68.36, 26.56
+  UNION ALL SELECT '11', 38.47, 30.86
+  UNION ALL SELECT '12', 48.93, 30.86
+  UNION ALL SELECT '13', 53.62, 30.86
+  UNION ALL SELECT '14', 63.67, 30.86
+  UNION ALL SELECT '15', 68.36, 30.86
+  UNION ALL SELECT '16', 39.75, 35.51
+  UNION ALL SELECT '17', 44.37, 35.51
+  UNION ALL SELECT '18', 49.06, 35.51
+  UNION ALL SELECT '19', 53.69, 35.51
+  UNION ALL SELECT '20', 58.38, 35.51
+  UNION ALL SELECT '21', 63.07, 35.51
+  UNION ALL SELECT '22', 37.87, 38.75
+  UNION ALL SELECT '23', 42.56, 38.71
+  UNION ALL SELECT '24', 47.25, 38.71
+  UNION ALL SELECT '25', 51.88, 38.75
+  UNION ALL SELECT '26', 56.57, 38.71
+  UNION ALL SELECT '27', 61.19, 38.71
+  UNION ALL SELECT '28', 65.75, 38.71
+  UNION ALL SELECT '29', 37.87, 40.98
+  UNION ALL SELECT '30', 42.56, 40.98
+  UNION ALL SELECT '31', 47.25, 40.98
+  UNION ALL SELECT '32', 51.88, 40.98
+  UNION ALL SELECT '33', 56.57, 40.98
+  UNION ALL SELECT '34', 61.19, 40.98
+  UNION ALL SELECT '35', 65.88, 40.98
+  UNION ALL SELECT '36', 39.75, 43.98
+  UNION ALL SELECT '37', 44.37, 43.98
+  UNION ALL SELECT '38', 48.99, 43.95
+  UNION ALL SELECT '39', 53.69, 43.95
+  UNION ALL SELECT '40', 58.38, 43.98
+  UNION ALL SELECT '41', 63.07, 43.98
+  UNION ALL SELECT '42', 72.39, 43.95
+  UNION ALL SELECT '43', 41.29, 46.84
+  UNION ALL SELECT '44', 51.01, 46.84
+  UNION ALL SELECT '45', 55.43, 46.84
+  UNION ALL SELECT '46', 64.95, 46.84
+  UNION ALL SELECT '47', 41.29, 49.10
+  UNION ALL SELECT '48', 51.01, 49.10
+  UNION ALL SELECT '49', 55.43, 49.10
+  UNION ALL SELECT '50', 64.95, 49.10
+  UNION ALL SELECT '51', 41.29, 51.29
+  UNION ALL SELECT '52', 51.01, 51.29
+  UNION ALL SELECT '53', 55.43, 51.29
+  UNION ALL SELECT '54', 64.95, 51.29
+  UNION ALL SELECT '55', 41.29, 53.55
+  UNION ALL SELECT '56', 51.01, 53.55
+  UNION ALL SELECT '57', 55.43, 53.55
+  UNION ALL SELECT '58', 64.95, 53.55
+  UNION ALL SELECT '59', 41.29, 55.74
+  UNION ALL SELECT '60', 51.01, 55.74
+  UNION ALL SELECT '61', 55.43, 55.74
+  UNION ALL SELECT '62', 64.95, 55.74
+  UNION ALL SELECT '63', 41.29, 58.01
+  UNION ALL SELECT '64', 51.01, 58.01
+  UNION ALL SELECT '65', 55.43, 58.01
+  UNION ALL SELECT '66', 64.95, 58.01
+  UNION ALL SELECT '67', 41.29, 60.20
+  UNION ALL SELECT '68', 51.01, 60.20
+  UNION ALL SELECT '69', 55.43, 60.20
+  UNION ALL SELECT '70', 64.95, 60.20
+  UNION ALL SELECT '71', 27.48, 49.53
+  UNION ALL SELECT '72', 27.48, 51.84
+  UNION ALL SELECT '73', 27.48, 54.14
+  UNION ALL SELECT '74', 27.48, 56.48
+  UNION ALL SELECT '75', 27.48, 58.83
+  UNION ALL SELECT '76', 27.48, 61.09
+  UNION ALL SELECT '77', 27.48, 63.44
+  UNION ALL SELECT '78', 72.65, 49.61
+  UNION ALL SELECT '79', 72.65, 51.88
+  UNION ALL SELECT '80', 72.65, 54.22
+  UNION ALL SELECT '81', 72.65, 56.52
+  UNION ALL SELECT '82', 72.65, 58.83
+  UNION ALL SELECT '83', 72.65, 61.17
+  UNION ALL SELECT '84', 72.65, 63.44
+  UNION ALL SELECT '85', 40.35, 69.26
+  UNION ALL SELECT '86', 45.17, 69.26
+  UNION ALL SELECT '87', 50.07, 69.26
+  UNION ALL SELECT '88', 55.09, 69.26
+  UNION ALL SELECT '89', 34.92, 71.33
+  UNION ALL SELECT '90', 47.72, 72.11
+  UNION ALL SELECT '91', 60.59, 71.33
+  UNION ALL SELECT '92', 34.85, 74.61
+  UNION ALL SELECT '93', 47.86, 75.39
+  UNION ALL SELECT '94', 60.59, 74.61
+  UNION ALL SELECT '95', 34.99, 77.85
+  UNION ALL SELECT '96', 44.64, 78.83
+  UNION ALL SELECT '97', 50.94, 78.83
+  UNION ALL SELECT '98', 60.72, 77.89
+  UNION ALL SELECT 'A', 28.35, 27.70
+  UNION ALL SELECT 'B', 28.35, 30.74
+  UNION ALL SELECT 'C', 71.51, 27.07
+  UNION ALL SELECT 'C1', 32.98, 85.39
+  UNION ALL SELECT 'C2', 37.94, 85.51
+  UNION ALL SELECT 'C3', 42.90, 85.47
+  UNION ALL SELECT 'C4', 47.86, 85.51
+  UNION ALL SELECT 'C5', 52.68, 85.51
+  UNION ALL SELECT 'C6', 57.64, 85.47
+  UNION ALL SELECT 'C7', 62.60, 85.51
+  UNION ALL SELECT 'C8', 67.56, 85.51
+  UNION ALL SELECT 'D', 71.51, 31.21
+  UNION ALL SELECT 'E', 71.51, 35.51
+  UNION ALL SELECT 'F', 71.51, 39.61
+) p ON p.id = m.id
+SET m.pos_x = p.x, m.pos_y = p.y;
+
+-- Control: tiene que aparecer la cuenta con rol "admin".
+SELECT id, email, rol, activo FROM usuarios WHERE rol = 'admin';

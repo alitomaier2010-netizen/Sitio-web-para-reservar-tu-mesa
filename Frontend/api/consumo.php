@@ -50,8 +50,12 @@ check_mismo_origen();
 $pdo = db();
 $b = body_json();
 
+// Solo se saca consumo con una cuenta: sin sesión no se guarda nada.
 $usuario = usuario_actual();
-$usuario_id = $usuario ? (int)$usuario['id'] : null;
+if ($usuario === null) {
+  json_error('Para sacar consumo tenés que entrar con tu cuenta.', 401, ['login' => true]);
+}
+$usuario_id = (int)$usuario['id'];
 
 $zona_id     = (int)($b['zona_id'] ?? 0);
 $nombre      = trim((string)($b['persona_nombre'] ?? ''));
